@@ -13,140 +13,160 @@ knitr::opts_chunk$set(
   out.width = "100%"
 )
 ```
-# AeroSampleR  
-[![CRAN RStudio mirror downloads](https://cranlogs.r-pkg.org/badges/last-month/AeroSampleR?color=blue)](https://r-pkg.org/pkg/AeroSampleR)
-[![Build Status](https://travis-ci.org/markhogue/AeroSampleR.svg?branch=master)](https://travis-ci.org/markhogue/AeroSampleR)
 
-AeroSampleR is an R package to help estimate the fraction of aerosol particles that make their way through an air sampling system.
+## AeroSampleR Introduction
 
+Air sampling systems are used in many applications that require the monitoring of hazardous airborne particles. When tubing is used to collect aerosol particles, some of the particles are lost along the way.  The efficiency of the system depends on the particle and tubing configuration. 
 
-## Installation
-
-You can install the released version of AeroSampleR from [CRAN](https://CRAN.R-project.org) with:
-
-``` r
-install.packages("AeroSampleR")
-```
-Or install the development version from GitHub:
- 
-```{r eval = FALSE}
-# install.packages("devtools")
-devtools::install_github("markhogue/AeroSampleR")
-```
-
-## Overview
-Air sampling systems are in use in nuclear facilities and other facilities that have a potential for hazardous airborne particles. Ambient air is drawn in at one end of a system through a probe, and directed through tubing components (e.g. straight lines, bends). 
-
-As the air sample progresses through the system, some particles deposit along the way on the inside of the tubing. How much is lost depends on a number of factors, such as particle size, system length, bend diameter, etc. 
+This version of AeroSampleR provides sampling efficiency for a limited set of system elements. Sampling systems always include a probe, after which are combinations of straight tubing and bends. While some systems include expansion or contraction elements, or sample splitters. These components are not covered in this version of AeroSampleR. The probe model is limited to a simple open ended pipe in still air. 
 
 AeroSampleR relies on the concept of aerodynamic median activity diameter (AMAD), which accounts for particle density and shape, leaving equivalent spherical water droplets as the modeling targets. 
 
-Efficiency functions are based predominantly on testing with aerosol particles through stainless steel tubing. These models are only valid for clean systems. If a system is coated on the inside with years of material accumulation, or if the system is unprotected from environmental factors that could produce interior condensation, then there should be no expectation that the models will produce a realistic result.
+Efficiency functions are based predominantly on testing with aerosol particles through stainless steel tubing. The [Zhang](https://doi.org/10.1016/j.jaerosci.2012.05.007)
+and [Pui](https://doi.org/10.1080/02786828708959166) bend models are used in this package.
 
-At this time, only relatively simple systems can be modeled with AeroSampleR. Components evaluated include:
+The aerosol transport models are based on tests on clean systems. This package is designed primarily for new tubing designs. If a system is not maintained clean -- and free of condensation, there can be no expectation that sampling efficiency models will be accurate. 
 
-* a blunt probe in calm air
-* straight lengths of tubing
-* tubing bends (three bend modeling options are included)
-
-Not included:
-
-* more complicated sampling probes (as are typically used in stacks and ducts)
-* sample line splitters
-* changes in tube diameter - only one diameter is modeled for a whole system
-* the endpoint of the sample is assumed to be directed straight to an air sample filter or other detection system. Additional losses are likely inside any detection system that requires the air stream to travel circuitous routes. 
-
-The following is an example evaluation of a simple sampling system: 
-
-```{r echo = FALSE}
+```{r echo=FALSE, message=FALSE, warning=FALSE}
 library(AeroSampleR)
+library(ggplot2)
+library(dplyr)
+library(flextable)
 ```
 
-Initiate a table of data populated with particle diameters
-
-```{r echo = TRUE, warning = FALSE}
-df <- particle_dist() # no entries = default particle sizes
-```
-The mean is shown above. The mean is used to derive the particle distribution using the `stats::dlnorm` function. The mean has to first be derived for the lognormal particle distribution with the median and standard deviation that are used as arguments to the `particle_dist` function.
-
-
-Add the system parameters
-
-```{r echo = TRUE, warning = FALSE}
-params <- set_params_1("D_tube" = 2.54, # 1 inch diameter
-                       "Q_lpm" = 100, # ~3.53 cfm
-                       "T_C" = 25, # 77 F
-                       "P_kPa" = 101.325) # Atmospheric pressure at sea level
+```{r echo=FALSE, message=FALSE, warning=FALSE, comment = ">"}
+sys_df <- example_sys_df
+cat("\n")
 ```
 
-Add particle size dependent parameters
+### example data
+The first task in evaluating a system is to set up a table that includes all the "elements" with the following column headers:
+- `system` optional. Useful if you want to subset the system data for multiple systems
+- `el_num` sequential number of the element
+- `el_type` starting with "probe", followed by "tube" and "bend" elements. Order should follow naturally from the sample collection point to the last element before the sample filter. Only these exact names are allowed.
+- `length_cm` length of tubes in centimeters. Leave blank for probe and bends.
+- `angle_to_horiz` degree of slope of straight tube elements. Leave blank for probes and bends.
+- `orient` orientation of the probe. Options are "u" for up, "d" for down and "h" for horizontal.
+``bend_angle` how many degrees a bend turns the sample. Typically, 90 or 45. Leave blank for probes and tubes.
+- `bend_rad_cm` the bend radius in centimeters. Leave blank for probes and tubes.
 
-```{r echo = TRUE, warning = FALSE}
+```{r echo=FALSE, message=FALSE, warning=FALSE, comment = ">"}
+ft <- flextable(sys_df)
+ft <- colformat_double(ft, digits = 0)
+ft
+```
+
+### 1) Get the system data
+
+You need to get this data into R. Name it `sys_df` to allow default use of this data in the efficiency functions. There are many options on how to do this and Rstudio makes it easy from the Environment tab.
+
+### 2) Create particle distribution with `particle_dist()`
+
+This function provides a logarithmic distribution of 1000 particle sizes and an additional set of discrete particles. By default, the logarithmically-distributed particles have an AMAD of 5 and a lognormal standard deviation of 2.5, consistent with ICRP 66. 
+
+The discrete particles are 1, 5, and 10 micrometers AMAD.
+
+```{r echo=TRUE, message=TRUE, warning=FALSE}
+df <- particle_dist() #Default
+
+```
+
+```{r echo=FALSE, message=TRUE, warning=FALSE, fig.width=5, fig.height= 3}
+df |> dplyr::filter(dist == "log_norm") |> 
+  ggplot2::ggplot(ggplot2::aes(D_p, prob)) + 
+  ggplot2::geom_point(color = "blue") +
+  ggplot2::ggtitle("distribution of lognormal particle sizes")
+
+```
+
+
+### 3) Set up the parameters for tube size, flow rate, temperature, and pressure. These parameters are not particle dependent. Since they are the same for all particle sizes, they are not included in the working data frame (df).
+
+-   D_tube is the inner diameter of the tube {cm}
+-   Q_lpm is the flow rate of air {lpm}
+-   T_C is the system pressure {Celsius}
+-   P_kPa is the pressure of the system {kPa}
+
+```{r echo=TRUE, message=TRUE, warning=FALSE}
+# In this example the tubing wall is 1.65 mm thick. 
+params <- set_params_1("D_tube" = 2.54 - (2 * 0.165), #1 inch tube diameter
+                       "Q_lpm" = 2 * 28.3, #2 cfm converted to lpm
+                       "T_C" = 25, 
+                       "P_kPa" = 101.325)
+```
+
+Next, we compute the particle size-dependent parameters. These include factors for transport efficiency computation. - Cunningham Correction Factor {C_c} - terminal settling velocity {v_ts} - Particle Reynolds number (tube) {Re_p} - Stokes number {Stk}
+
+```{r echo=TRUE, message=TRUE, warning=FALSE}
 df <- set_params_2(df, params)
 ```
 
-Start the system with a probe oriented upwards ("u")
+At this point, our main particle distribution data frame has been modified with computed factors for use in the transport efficiency models, row by row.
 
-```{r echo = TRUE, warning = FALSE}
-df <- probe_eff(df, params, orient = "u")
+### 4) Next, we compute the efficiency, element by element in transport order. We have only four elements in this example and we will evaluate them with `prob_eff()`, `tube_eff()`, `bend_eff()`, and lastly `tube_eff()` again. This will add columns to our particle data frame.
+
+Calculate the efficiency of the probe via `prob_eff()` and add it to a new data frame. The orient argument sets the orientation of the probe. "u" means the probe is vertically upward. "d" is for a vertically downward facing probe. "h" is for a probe in a side configuration. The probe is in
+the first row, so we use `[1]` to identify the orient parameter.
+
+```{r echo=TRUE, message=TRUE, warning=FALSE}
+df <- probe_eff(my_df = df, el_num = 1, my_params = params, my_sys_df = sys_df) 
 ```
 
-Our system has a 90 degree bend after the probe. We're using the Zhang model
+Calculate the efficiency of the first tube. Tube Efficiency is found using `tube_eff()` function. The length is given in cm (`length_cm`) and the angle from tube to horizontal orientation parameter
+(`angle_to_horiz`) is specified here. All three parameters can be added to the above data frame, which will return a column for each distribution.
 
-```{r echo = TRUE, warning = FALSE}
-df <- bend_eff(df, 
-               params, 
-               method = "Zhang",
-               bend_angle = 45,
-               bend_radius = 0.1,
-               elnum = 2) #each element after the probe should be numbered
-
+```{r echo=TRUE, message=FALSE, warning=FALSE}
+df <- tube_eff(my_df = df, el_num = 2, my_params = params, my_sys_df = sys_df)
 ```
 
-Next, our system has a straight line to the detector
+Calculate the efficiency of the bend. Here, we'll take the Zhang model option. Bend Efficiency is found via the `bend_eff()` function and is where you will choose to use one of three different tube models {Zhang (the default), or Pui}. The bend angle and element number are also listed in the function.
 
-```{r echo = TRUE, warning = FALSE}
-df <- tube_eff(df, 
-               params, 
-               L = 1, # 1 meter
-               angle_to_horiz = 0,
-               elnum = 3)
+```{r echo=TRUE, message=TRUE, warning=FALSE}
+df <- bend_eff(my_df = df, el_num = 3, my_params = params, my_sys_df = sys_df)
 ```
 
-That's the whole system. As we added elements, our table of data added columns. Let's look under the hood at the data frame (df) we made. We'll look at the end where the discrete values start.
+Finally, we'll calculate transport efficiency through the last tube element.
 
-```{r echo = TRUE, warning = FALSE}
-print.data.frame(df[1001:1003, ], digits = 2, row.names = FALSE) #formatted to fit
+```{r echo=TRUE, message=TRUE, warning=FALSE}
+df <- tube_eff(my_df = df, el_num = 4, my_params = params, my_sys_df = sys_df)
 ```
 
-Let's evaluate - discrete first
-
-```{r echo = TRUE, warning = FALSE}
- report_basic(df, params, "discrete")
+### At this point, the transport efficiencies have been built into the data frame. Let's have a look at a sample of the lognormal rows and all the discrete rows.
+*It doesn't all fit horizontally, so match the top portion and the bottom portion by the row number.*
+```{r echo=TRUE, message=TRUE, warning=FALSE}
+(df[c(seq(100, 700, length.out = 5), 1001:1003), -c(4:7)])
 ```
 
-Plot
+### 5) Generate reports with `report_basic`, `report_plots` and `report_cum_plots`
 
-```{r echo = TRUE, warning = FALSE}
-report_plots(df, "discrete")
+The `report_basic` function provides total system efficiency for either all of the logarithmically distributed particles or all of the discrete particle sizes.
 
+The `report_plots` function shows individual element efficiency. The `report_cum_plots` function shows cumulative efficiency through the system. This plot takes efficiency data from the rows of the data frame.
+It therefore only works for individually selected particle sizes.
+
+We'll show the parameter set first, so that the output message on the basic report, regarding units, makes sense.
+
+```{r echo=TRUE, message=FALSE, warning=FALSE, fig.width=5, fig.height= 3, fig.align = 'center'}
+report_params(params)
 ```
 
-Logarithmic report
+```{r echo=TRUE, message=FALSE, warning=FALSE, fig.width=5, fig.height= 3, fig.align = 'center'}
 
-```{r echo = TRUE, warning = FALSE}
-report_basic(df, params, "log")
-```
+ft <- flextable(report_basic(my_df = df, dist = "discrete"))
+ft <- colformat_double(ft, digits = 3)
+ft <- set_caption(ft, "results for discrete particle diameters")
+ft
 
-Plot
+report_plots(my_df = df, "discrete")
 
-```{r echo = TRUE, warning = FALSE}
-report_plots(df, "log")
-```
+report_cum_plots(my_df = df, 1)
+report_cum_plots(my_df = df, 5)
+report_cum_plots(my_df = df, 10)
 
-A sample of the logarithmic data
 
-```{r echo = TRUE, warning = FALSE}
-df_log <- report_log_mass(df)[600:620, ]
-print.data.frame(df_log, digits = 3, row.names = FALSE)
+ft <- flextable(report_basic(my_df = df, dist = "log"))
+ft <- colformat_double(ft, digits = 3)
+ft <- set_caption(ft, "results for log distribution of particle diameters")
+ft  
+
 ```
