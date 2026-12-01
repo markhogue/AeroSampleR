@@ -68,7 +68,7 @@ df <- sys_df <- params <- NULL
     message("The bend radius is missing.\n")
     return()
   }
-  rat_curv <- my_sys_df$bend_rad_cm[el_num] / (my_params$D_tube / 2)
+  rat_curv <- (my_sys_df$bend_rad_cm[el_num] / 100) / (my_params$D_tube / 2)
 
 
     if (method == "Pui") {
@@ -79,7 +79,8 @@ df <- sys_df <- params <- NULL
             my_df$Stk * angle_rad))
     }
     if (method == "Zhang") {
-        eff_bend <- exp(-0.528 * angle_rad * my_df$Stk^((2)^(1/rat_curv)) *
+        eff_bend <- exp(-0.528 * angle_rad *
+                    my_df$Stk^((2)^(1/rat_curv)) *
             rat_curv^0.5)
     }
 

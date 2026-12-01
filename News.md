@@ -1,3 +1,6 @@
+# AeroSampleR (version 0.4.2)
+***2026-11-18*** The `bend_eff` function was corrected. Previously, the bend radius input was in m. Now it is in cm, so the function divides that by 100 to keep the same computation.
+
 # AeroSampleR (version 0.4.1)
 ***2026-11-18*** Some minor fixes consistent with 0.4.0 where the arguments were changed from df to my_df = df, etc. Forgot to update the report functions the same way.  
 
