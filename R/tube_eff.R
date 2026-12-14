@@ -97,7 +97,7 @@ tube_eff <- function (my_df = df,
     return()
   }
   # check that the element number describes a tube
-  if (is.na(angle_to_horiz != "tube")){
+  if (is.na(angle_to_horiz)){
     message("The tube's angle to horizontal seems to be missing.\n")
     return()
   }

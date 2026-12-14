@@ -81,7 +81,7 @@ probe_eff <- function (my_df = df,
         (0.12 * R^-0.4 * (exp(-p) - exp(-q)) - R^(3/2) * (B^(1/2) - 1)))
     # all the bonkers results set to zero
     eff_probe[which(my_df$D_p > 75)] <- 0
-    eff_probe[which(eff_probe == "NaN")] <- 0
+    eff_probe[is.infinite(eff_probe)] <- 0
     eff_probe[which(eff_probe < 0)] <- 0  #correct for negative
     my_df <- cbind(my_df, eff_probe)
     names(my_df)[length(my_df)] <- paste0("eff_probe_", as.character(el_num))
