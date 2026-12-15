@@ -139,8 +139,8 @@ tube_eff <- function (my_df = df,
   # particle deposition velocity Blunt Eq. 43
   Vt <- V_plus * my_params$velocity_air/5.03 * my_params$Re^(-1/8)
 
-  # STI p 101
-  eff_turb <- exp(-pi * t_prime * L * Vt/(my_params$Q_lpm/1000/60))
+  # STI p 101, but changed from D.p to D_tube, per Kulkarni Eq. 6-61
+  eff_turb <- exp(-pi * my_params$D_tube * L * Vt/(my_params$Q_lpm/1000/60))
 
   # formerly e.grav.dep - STI page 94
   K <- 3/4 * t_prime

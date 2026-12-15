@@ -1,5 +1,8 @@
+# AeroSampleR (version 0.5.0)
+***2026-12-15*** The `tube_eff` function was corrected. Replaces t_prime with D_tube in turbulent deposition portion. 
+
 # AeroSampleR (version 0.4.3)
-***2026-12-14*** The `bend_eff` function was corrected. Previously, the bend radius input was in m. Now it is in cm, so the function divides that by 100 to keep the same computation.
+***2026-12-14*** The `bend_eff` function was corrected. Previously, the bend radius input was in m. Now it is in cm, so the function divides that by 100 to keep the same computation. 
 
 # AeroSampleR (version 0.4.1)
 ***2026-11-18*** Some minor fixes consistent with 0.4.0 where the arguments were changed from df to my_df = df, etc. Forgot to update the report functions the same way.  
